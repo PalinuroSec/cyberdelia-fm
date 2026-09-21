@@ -1,0 +1,44 @@
+services:
+  icecast:
+    image: ghcr.io/kk7ds/icecast:latest
+    restart: unless-stopped
+    environment:
+      - ICECAST_SOURCE_PASSWORD=${ICECAST_SOURCE_PASSWORD:?Set passwords in the .env file (see .env.example)}
+      - ICECAST_ADMIN_PASSWORD=${ICECAST_ADMIN_PASSWORD:?Set passwords in the .env file (see .env.example)}
+    volumes:
+      - ./icecast/icecast.xml:/etc/icecast.xml:ro
+      - ./icecast/entrypoint.sh:/entrypoint.sh:ro
+    # Render the config with credentials from the environment, then run
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+
+  liquidsoap:
+    image: savageautomation/liquidsoap-alpine:latest
+    restart: unless-stopped
+    ports:
+      - "8005:8005"                     # DJ source connection
+    environment:
+      - ICECAST_SOURCE_PASSWORD=${ICECAST_SOURCE_PASSWORD:?Set passwords in the .env file (see .env.example)}
+    volumes:
+      - ./liquidsoap/radio.liq:/radio.liq:ro
+      - ./music:/music:ro
+    depends_on:
+      - icecast
+
+  https-proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"                         # ACME challenge + HTTPS redirect
+      - "443:443"                       # listeners
+    environment:
+      - DOMAIN=${DOMAIN:?Set DOMAIN in the .env file (see .env.example)}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - icecast
+
+volumes:
+  caddy_data:
+  caddy_config:

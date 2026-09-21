@@ -1,0 +1,8 @@
+# Automatic HTTPS for $DOMAIN (from the .env file):
+# Caddy obtains and renews the Let's Encrypt certificate by itself.
+{$DOMAIN} {
+	reverse_proxy icecast:8000 {
+		# Push audio bytes through immediately, never buffer the stream
+		flush_interval -1
+	}
+}

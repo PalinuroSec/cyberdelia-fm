@@ -1,0 +1,6 @@
+# Secrets — never commit
+.env
+
+# Music collection is not part of the repo
+music/*
+!music/.gitkeep

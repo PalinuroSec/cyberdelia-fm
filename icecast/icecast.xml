@@ -1,0 +1,25 @@
+<icecast>
+    <authentication>
+        <source-password>@SOURCE_PASSWORD@</source-password>
+        <admin-user>admin</admin-user>
+        <admin-password>@ADMIN_PASSWORD@</admin-password>
+    </authentication>
+
+    <hostname>localhost</hostname>
+
+    <listen-socket>
+        <port>8000</port>
+    </listen-socket>
+
+    <paths>
+        <logdir>/var/log/icecast</logdir>
+        <webdir>/usr/share/icecast/web</webdir>
+        <alias source="/" destination="/status.xsl"/>
+    </paths>
+
+    <logging>
+        <accesslog>access.log</accesslog>
+        <errorlog>error.log</errorlog>
+        <loglevel>3</loglevel>
+    </logging>
+</icecast>
