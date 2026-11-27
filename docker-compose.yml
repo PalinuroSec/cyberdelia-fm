@@ -1,6 +1,6 @@
 services:
   icecast:
-    image: ghcr.io/kk7ds/icecast:latest
+    image: libretime/icecast:2.4.4-alpine
     restart: unless-stopped
     environment:
       - ICECAST_SOURCE_PASSWORD=${ICECAST_SOURCE_PASSWORD:?Set passwords in the .env file (see .env.example)}
@@ -12,8 +12,9 @@ services:
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
 
   liquidsoap:
-    image: savageautomation/liquidsoap-alpine:latest
+    image: savonet/liquidsoap:v2.4.6
     restart: unless-stopped
+    command: ["/radio.liq"]
     ports:
       - "8005:8005"                     # DJ source connection
     environment:
