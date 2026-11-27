@@ -38,6 +38,7 @@ services:
     command: ["/radio.liq"]
     environment:
       - ICECAST_SOURCE_PASSWORD=${ICECAST_SOURCE_PASSWORD:?Set passwords in the .env file (see .env.example)}
+      - HOME=/tmp
       - XDG_CACHE_HOME=/tmp
     volumes:
       - ./liquidsoap/radio.liq:/radio.liq:ro
