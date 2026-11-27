@@ -2,9 +2,21 @@ services:
   icecast:
     image: libretime/icecast:2.4.4-alpine
     restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 100
+    ports:
+      - "127.0.0.1:8000:8000"           # Local/SSH-tunnel administration only
     environment:
       - ICECAST_SOURCE_PASSWORD=${ICECAST_SOURCE_PASSWORD:?Set passwords in the .env file (see .env.example)}
       - ICECAST_ADMIN_PASSWORD=${ICECAST_ADMIN_PASSWORD:?Set passwords in the .env file (see .env.example)}
+      - ICECAST_RELAY_PASSWORD=${ICECAST_RELAY_PASSWORD:?Set passwords in the .env file (see .env.example)}
     volumes:
       - ./icecast/icecast.xml:/etc/icecast.xml:ro
       - ./icecast/entrypoint.sh:/entrypoint.sh:ro
@@ -14,11 +26,19 @@ services:
   liquidsoap:
     image: savonet/liquidsoap:v2.4.6
     restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 100
     command: ["/radio.liq"]
-    ports:
-      - "8005:8005"                     # DJ source connection
     environment:
       - ICECAST_SOURCE_PASSWORD=${ICECAST_SOURCE_PASSWORD:?Set passwords in the .env file (see .env.example)}
+      - XDG_CACHE_HOME=/tmp
     volumes:
       - ./liquidsoap/radio.liq:/radio.liq:ro
       - ./music:/music:ro
@@ -26,11 +46,23 @@ services:
       - icecast
 
   https-proxy:
-    image: caddy:2-alpine
+    image: caddy:2.11.9-alpine
     restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 100
     ports:
       - "80:80"                         # ACME challenge + HTTPS redirect
       - "443:443"                       # listeners
+      - "8005:8005"                     # DJ source connection (via Caddy)
     environment:
       - DOMAIN=${DOMAIN:?Set DOMAIN in the .env file (see .env.example)}
     volumes:
@@ -39,6 +71,7 @@ services:
       - caddy_config:/config
     depends_on:
       - icecast
+      - liquidsoap
 
 volumes:
   caddy_data:

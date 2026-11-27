@@ -22,6 +22,7 @@ output.icecast(
     port = 8000,
     password = environment.get("ICECAST_SOURCE_PASSWORD"),
     mount = "stream.mp3",
+    public = false,
     name = "Cyberdelia Radio",
     radio
 )

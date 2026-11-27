@@ -1,8 +1,111 @@
-# Automatic HTTPS for $DOMAIN (from the .env file):
-# Caddy obtains and renews the Let's Encrypt certificate by itself.
+{
+	admin off
+	auto_https disable_redirects
+	servers {
+		# HTTP/3/QUIC is another fingerprintable network stack. HTTP/1.1 and
+		# HTTP/2 are sufficient for the stream and reduce the exposed surface.
+		protocols h1 h2
+		max_header_size 16KB
+		timeouts {
+			read_header 10s
+			idle 120s
+		}
+	}
+}
+
+(common_headers) {
+	header {
+		-Server
+		-Via
+		-X-Powered-By
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Cross-Origin-Resource-Policy same-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+}
+
+# Handle redirects explicitly so automatic redirect responses cannot add a
+# "Server: Caddy" header. Caddy still handles ACME HTTP challenges internally.
+http://{$DOMAIN} {
+	import common_headers
+	redir https://{host}{uri} permanent
+}
+
 {$DOMAIN} {
-	reverse_proxy icecast:8000 {
-		# Push audio bytes through immediately, never buffer the stream
-		flush_interval -1
+	import common_headers
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+	}
+
+	# Expose only the listener stream. In particular, do not publish Icecast's
+	# status, version, admin, or JSON pages, which disclose implementation data.
+	@stream {
+		path /stream.mp3
+		method GET
+	}
+	handle @stream {
+		reverse_proxy icecast:8000 {
+			# Push audio bytes through immediately, never buffer the stream.
+			flush_interval -1
+			header_down -Server
+			header_down -Via
+			header_down -X-Powered-By
+			header_down -WWW-Authenticate
+			header_down -Ice-Audio-Info
+			header_down -Icy-Br
+			header_down -Icy-Pub
+
+			@stream_error status 400 401 403 404 405 500 501 502 503
+			handle_response @stream_error {
+				respond 404
+			}
+		}
+	}
+
+	handle {
+		respond 404
+	}
+
+	handle_errors {
+		import common_headers
+		respond 404
+	}
+}
+
+# Proxy the DJ source port too: Liquidsoap's own HTTP responses identify the
+# application even when its Server header is absent. Only the DJ mount and
+# source methods are forwarded; every other request receives a generic 404.
+:8005 {
+	import common_headers
+
+	@dj_source {
+		path /live
+		method SOURCE PUT POST
+	}
+	handle @dj_source {
+		reverse_proxy liquidsoap:8005 {
+			flush_interval -1
+			header_down -Server
+			header_down -Via
+			header_down -X-Powered-By
+			header_down -WWW-Authenticate
+
+			@dj_error status 400 401 403 404 405 500 501 502 503
+			handle_response @dj_error {
+				respond 404
+			}
+		}
+	}
+
+	handle {
+		respond 404
+	}
+
+	handle_errors {
+		import common_headers
+		respond 404
 	}
 }
